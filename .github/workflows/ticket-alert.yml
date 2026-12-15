@@ -1,0 +1,36 @@
+name: Doomsday ticket alert
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"   # every 5 minutes (GitHub may run it a few minutes late)
+  workflow_dispatch:
+    inputs:
+      test:
+        description: "Send me a test message on Telegram"
+        type: boolean
+        default: true
+
+permissions:
+  actions: write   # lets the bot switch itself off after alerting you
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check Star Cineplex
+        id: check
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TEST_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.test }}
+        run: python3 check_tickets.py
+
+      - name: Stop checking after the alert is sent
+        if: steps.check.outputs.alert_sent == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow disable "Doomsday ticket alert" --repo "${{ github.repository }}"
