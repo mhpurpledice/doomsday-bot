@@ -83,11 +83,13 @@ def check():
 
     today = datetime.now(DHAKA).strftime("%Y-%m-%d")
     target = os.environ.get("TARGET_DATE", "").strip()  # e.g. 2026-12-20, empty = any date
+    min_seats = int(os.environ.get("MIN_SEATS", "1") or 1)  # ignore sold-out shows
     open_shows = [
         s for s in shows
         if str(s.get("status", "")).replace(" ", "").lower() in OPEN_STATUSES
         and str(s.get("date", "")) >= today
         and (not target or str(s.get("date", "")) == target)
+        and int(s.get("availableSeats") or 0) >= min_seats
     ]
     target_listed = [s for s in shows if not target or str(s.get("date", "")) == target]
 
@@ -119,9 +121,11 @@ def build_alert(open_shows):
     for branch, shows in sorted(by_branch.items()):
         shows.sort(key=lambda s: (s.get("date", ""), s.get("time", "")))
         first = shows[0]
+        seats = sum(int(s.get("availableSeats") or 0) for s in shows)
         lines.append(
             f"• {branch}: {len(shows)} show(s), first on "
-            f"{first.get('date')} at {first.get('time')} ({first.get('format', '')})"
+            f"{first.get('date')} at {first.get('time')} ({first.get('format', '')}), "
+            f"{seats} seats left"
         )
     lines += ["", f"Book now: {MOVIE_PAGE}"]
     return "\n".join(lines)
