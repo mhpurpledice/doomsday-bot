@@ -2,13 +2,18 @@ name: Doomsday ticket alert
 
 on:
   schedule:
-    - cron: "*/5 * * * *"   # every 5 minutes (GitHub may run it a few minutes late)
+    - cron: "*/5 * * * *"   # starts a run every 5 minutes (GitHub may be a few minutes late)
   workflow_dispatch:
     inputs:
       test:
         description: "Send me a test message on Telegram"
         type: boolean
         default: true
+
+# Only one run at a time; the next one waits in line instead of overlapping.
+concurrency:
+  group: ticket-alert
+  cancel-in-progress: false
 
 permissions:
   actions: write   # lets the bot switch itself off after alerting you
@@ -17,7 +22,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -27,6 +32,9 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           TEST_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.test }}
+          TARGET_DATE: "2026-12-20"     # the show date to watch (YYYY-MM-DD)
+          LOOP_MINUTES: "14"            # keep checking for 14 minutes per run
+          CHECK_EVERY_SECONDS: "30"     # how often to check inside a run
         run: python3 check_tickets.py
 
       - name: Stop checking after the alert is sent
